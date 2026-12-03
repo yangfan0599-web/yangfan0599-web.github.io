@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>为什么 Text2SQL 的口径要放在语义层，而不是 Prompt 里｜杨帆</title>
+<meta name="description" content="Schema 注入解决“有什么表”，解决不了“怎么算”。Text2SQL Data Agent 的语义层、工具契约与评测设计。">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="container nav">
+    <a class="brand" href="../index.html">杨帆 / Yang Fan</a>
+    <nav class="nav-links">
+      <a href="../index.html#work">作品</a>
+      <a href="../index.html#writing">文章</a>
+      <a href="https://github.com/yangfan0599-web" target="_blank" rel="noreferrer">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="post">
+  <a class="back" href="../index.html#writing">← 返回文章</a>
+  <h1>为什么 Text2SQL 的口径要放在语义层，而不是 Prompt 里</h1>
+  <div class="post-meta">2026-12 · Data Agent · Text2SQL</div>
+
+  <p>
+    做 Text2SQL 最常见的第一步，是把建表语句塞进 Prompt。模型于是知道“有哪些表、哪些字段”，
+    但它仍然不知道“发文量”到底算文章数还是作者数、“最近 7 天”包不包含今天、
+    “互动量”是点赞加评论还是再加收藏。
+  </p>
+
+  <p>
+    这些不是 Schema 问题，是<strong>口径问题</strong>。口径写在 Prompt 里，会有三个后果：
+    问题一换说法就漂移；口径越加越多，上下文迅速膨胀；模型编造一个不存在的字段时，Prompt 里没有东西能拦住它。
+  </p>
+
+  <h2>把口径做成可检索的配置</h2>
+  <p>
+    在 DataAgent 里，我把指标、时间范围和维度拆成三份 YAML，按名称和别名检索。
+    提问时只把命中的 2～3 条口径注入上下文，而不是把所有定义塞进去。
+  </p>
+
+<pre><code># config/metrics.yaml
+- name: 活跃作者数
+  aliases: [活跃作者, 活跃人数]
+  table: dwd_author
+  expr: COUNT(DISTINCT author_id)
+  filters: [is_active = 1]
+
+# config/time_ranges.yaml
+- name: 最近7天
+  aliases: [近7天, 过去一周]
+  expr: "dt &gt;= date('now','-6 day') AND dt &lt;= date('now')"</code></pre>
+
+  <p>
+    这样，“发文量”和“互动量”的算法来自配置，不来自模型记忆；
+    新增一个指标是改 YAML，而不是重写 Prompt。
+  </p>
+
+  <h2>工具契约：让结论绑定真实 SQL</h2>
+  <p>
+    Agent 只有四个工具：检索口径、查看表结构、执行只读查询、提交答案。
+    其中最关键的是 <code>submit_answer</code>：模型必须声明“哪条 SQL 支撑这个结论”，
+    而且这条 SQL 必须真的执行过。只声明、不执行的 SQL，不会返回任何数据。
+  </p>
+
+  <p>
+    这解决了一个很隐蔽的问题：模型在执行多条探索查询后，容易拿最后一条 SQL 的結果去解释一个
+    由前面几条查询得出的结论。强制绑定支撑 SQL，至少让结论和证据能对上。
+  </p>
+
+  <h2>安全边界放在代码里</h2>
+  <table>
+    <thead><tr><th>边界</th><th>实现</th></tr></thead>
+    <tbody>
+      <tr><td>只能查允许的表</td><td>SQLite authorizer 在编译期校验表名，引号、子查询、CTE 都绕不过</td></tr>
+      <tr><td>只能读</td><td>只读连接 + 拒绝写入、PRAGMA、ATTACH、load_extension</td></tr>
+      <tr><td>结果有上限</td><td>没有 LIMIT 自动补 <code>LIMIT 200</code>；已有 LIMIT 不重复添加</td></tr>
+      <tr><td>防死循环</td><td>默认 500 万步执行预算</td></tr>
+      <tr><td>结论可追溯</td><td><code>submit_answer</code> 必须绑定实际执行过的 SQL</td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    这些规则都有单元测试（<code>tests/test_tools.py</code>），不依赖模型“自觉遵守提示词”。
+  </p>
+
+  <h2>评测：比“看起来能跑”更重要</h2>
+  <p>
+    项目里有 20 条问题（17 条可回答 + 3 条超范围），期望值由人工编写的标准 SQL 计算。
+    当前一次运行的结果是：工具调用率 95%、执行成功率 95%、可回答问题结果一致率 100%（17/17）、
+    超范围问题拒答正确率 67%（2/3）。
+  </p>
+
+  <p>
+    未通过项也值得写清楚：超范围问题“这个月的用户留存率怎么样”，Agent 没有明确说“数据不支持”，
+    而是反复尝试查询直到耗完 8 轮，最后返回“未能生成可执行查询”。评测把它记为失败，
+    没有把“跑失败”当成“拒答正确”。这是已知局限，不是美化后的数字。
+  </p>
+
+  <blockquote>
+    结论：Schema 注入解决“有什么表”，语义层解决“怎么算”，工具契约解决“结论有没有证据”。
+    三者缺一不可。
+  </blockquote>
+
+  <p>
+    代码与回放数据：<a href="https://github.com/yangfan0599-web/text2sql-data-agent" target="_blank" rel="noreferrer">text2sql-data-agent</a>。
+  </p>
+</main>
+
+<footer>
+  <div class="container">
+    <span>© 2026 杨帆</span>
+    <span><a href="../index.html">返回主页</a></span>
+  </div>
+</footer>
+
+</body>
+</html>

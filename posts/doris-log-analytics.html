@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doris 日志入仓：拆列、分区与分桶的取舍｜杨帆</title>
+<meta name="description" content="把用户行为日志明细写入 Doris：为什么写入前拆列、按天分区、16 桶，以及 4 桶与 16 桶的对照测试。">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="container nav">
+    <a class="brand" href="../index.html">杨帆 / Yang Fan</a>
+    <nav class="nav-links">
+      <a href="../index.html#work">作品</a>
+      <a href="../index.html#writing">文章</a>
+      <a href="https://github.com/yangfan0599-web" target="_blank" rel="noreferrer">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="post">
+  <a class="back" href="../index.html#writing">← 返回文章</a>
+  <h1>Doris 日志入仓：拆列、分区与分桶的取舍</h1>
+  <div class="post-meta">2026-12 · Doris · 实时数仓</div>
+
+  <p>
+    原来的日志链路在接入阶段就按固定规则过滤、按预设维度聚合。它适合既定指标监控，
+    但不适合临时分析：想按一个新维度拆分，要先改配置；只有聚合结果，没有明细，
+    无法去重统计 UV，也无法回到单条记录排查。
+  </p>
+
+  <p>
+    这个案例把行为日志的<strong>明细</strong>写入 Doris，把过滤、维度和口径都推迟到查询时用 SQL 决定。
+    下面是几个影响最大的设计取舍。
+  </p>
+
+  <h2>1. 写入前拆列，而不是查询时解析 JSON</h2>
+  <p>
+    把整条 JSON 存一列、查询时再解析，看起来省了建模成本，但每次查询都要全表解析。
+    在 111 万行的测试里，整串解析约 14 秒；同一过滤条件，拆列后的等值查询 0.1 秒，
+    原文字段解析 0.7 秒。后两项是小数据量下的方向性对比，不是严格同量级实验，
+    但结论足够明确：<strong>明细查询不应该反复解析整串 JSON</strong>。
+  </p>
+
+<pre><code>-- 拆列后：直接等值过滤
+SELECT count(*) FROM dwd_user_behavior_log_di
+WHERE dt = '2026-12-01' AND scene = 'feed_rec';
+
+-- 不拆列：每次查询都要解析
+SELECT count(*) FROM dwd_user_behavior_log_di
+WHERE dt = '2026-12-01'
+  AND json_extract_string(raw_msg, '$.scene') = 'feed_rec';</code></pre>
+
+  <p>
+    另一个容易踩的坑是双重编码：某些字段是“JSON 字符串套 JSON 字符串”，
+    原文里带转义的 <code>\"</code>，直接 <code>LIKE '%"key":"value"%'</code> 会匹配 0 条。
+    这时要先取外层字符串，再解析一次。
+  </p>
+
+  <h2>2. 按天分区、按内容分桶</h2>
+  <p>
+    查询几乎都带日期，按天分区能让分区裁剪直接生效；分桶键选内容 ID，兼顾内容点查和聚合。
+    测试表用了 16 桶，生产参数需要结合数据量、导入频率和 compaction 观察。
+  </p>
+
+  <table>
+    <thead><tr><th>设计</th><th>选择</th><th>代价</th></tr></thead>
+    <tbody>
+      <tr><td>分区</td><td>按天 RANGE，保留 7 天</td><td>跨天 UV 需要扫多分区</td></tr>
+      <tr><td>分桶</td><td>HASH(item_id)，16 桶</td><td>热点内容可能倾斜</td></tr>
+      <tr><td>索引</td><td>scene / item_id / user_id / alg_name 倒排</td><td>写入成本、索引维护</td></tr>
+      <tr><td>压缩</td><td>ZSTD</td><td>CPU 开销</td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    注意：倒排索引是否命中，不能只看 <code>EXPLAIN</code> 里的 <code>COUNT_ON_INDEX</code>。
+    那只是 COUNT 下推，未建索引的列也可能出现；需要对照组或 Query Profile 的实际扫描量。
+  </p>
+
+  <h2>3. 4 桶 vs 16 桶：一次静态副本对照</h2>
+  <p>
+    同一份静态副本、同一过滤条件、各跑一次，结果如下：
+  </p>
+
+  <table>
+    <thead><tr><th>查询</th><th>4 桶</th><th>16 桶</th><th>变化</th></tr></thead>
+    <tbody>
+      <tr><td>过滤后曝光 / 点击求和及组数</td><td>25.3s</td><td>2.7s</td><td>约 9.4×</td></tr>
+      <tr><td>四组维度组合，曝光 / 点击求和</td><td>34.4s</td><td>8.5s</td><td>约 4.0×</td></tr>
+      <tr><td>六组维度组合（含算法）</td><td>115.9s</td><td>22.2s</td><td>约 5.2×</td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    两表六项校验值（行数、曝光、点击、时长、停留、去重用户）完全一致。
+    但这是<strong>静态副本的单次测试</strong>，不代表持续写入状态；共享集群的排队和缓存
+    都可能把耗时放大数倍，所以不能把它当 SLA。
+  </p>
+
+  <h2>4. 先明细，后预聚合</h2>
+  <p>
+    预聚合看起来能直接解决报表慢，但它会引入新的存储和刷新成本，而且记录更新可能留下旧贡献。
+    更稳的顺序是：先建明细、测查询基线，再针对确有加速需求的逻辑做预聚合对照。
+    在这个案例里，预聚合表只作为候选 DDL，不作为默认交付。
+  </p>
+
+  <h2>5. 读数比数字更重要</h2>
+  <ul>
+    <li>单次耗时不是 SLA：共享集群、缓存、数据分布都会影响结果；</li>
+    <li>静态副本不等于实时表：持续写入会产生 tablet 版本，查询需要合并；</li>
+    <li>不同数据量不能直接相减：用户池、去重基数和数据分布都变了；</li>
+    <li>索引是否命中需要对照组，不能靠一个看起来“对”的标志下结论。</li>
+  </ul>
+
+  <p>
+    完整 DDL、Flink SQL、查询与踩坑记录：
+    <a href="https://github.com/yangfan0599-web/doris-realtime-log-analytics" target="_blank" rel="noreferrer">doris-realtime-log-analytics</a>。
+  </p>
+</main>
+
+<footer>
+  <div class="container">
+    <span>© 2026 杨帆</span>
+    <span><a href="../index.html">返回主页</a></span>
+  </div>
+</footer>
+
+</body>
+</html>

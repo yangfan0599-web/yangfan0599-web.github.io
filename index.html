@@ -1,7 +1,189 @@
-<html>
-  <body>
-    <h1>
-      Welcome to my home page
-    </h1>
-  </body>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>杨帆｜Data Agent / 实时数仓</title>
+<meta name="description" content="杨帆的作品集：Text2SQL Data Agent、Doris 实时日志分析案例、数仓 SQL 评审 Skill。数据开发背景，专注 LLM 问数与实时数仓。">
+<meta property="og:title" content="杨帆｜Data Agent / 实时数仓">
+<meta property="og:description" content="可运行的 Text2SQL Data Agent、Doris 实时日志分析案例与数仓 SQL 评审工具。">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="container nav">
+    <a class="brand" href="index.html">杨帆 / Yang Fan</a>
+    <nav class="nav-links">
+      <a class="hide-sm" href="#work">作品</a>
+      <a class="hide-sm" href="#writing">文章</a>
+      <a class="hide-sm" href="#about">关于</a>
+      <a href="https://github.com/yangfan0599-web" target="_blank" rel="noreferrer" aria-label="GitHub">
+        <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.73.5.5 5.73.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.41-5.25 5.69.41.35.78 1.04.78 2.1 0 1.52-.01 2.75-.01 3.12 0 .31.21.67.8.56A10.52 10.52 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5z"/></svg>
+      </a>
+      <a href="mailto:2176915038@qq.com">Email</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="container">
+      <div class="eyebrow">Data Agent · Realtime Warehouse</div>
+      <h1>把数据问题，<br>做成可运行的系统。</h1>
+      <p class="lead">
+        我是杨帆，数据开发背景。做过离线 / 实时数仓，也独立完成过 Text2SQL Data Agent。
+        现在专注 LLM 问数的语义层、工具调用与评测——让“问一句数据”背后有可解释的口径、可控的 SQL 和可复现的结果。
+      </p>
+      <div class="actions">
+        <a class="button primary" href="#work">查看作品</a>
+        <a class="button" href="https://github.com/yangfan0599-web" target="_blank" rel="noreferrer">GitHub</a>
+        <a class="button" href="mailto:2176915038@qq.com">联系我</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="work">
+    <div class="container">
+      <div class="section-head">
+        <h2>作品</h2>
+        <p>三个可查看代码、可复现思路的项目</p>
+      </div>
+      <div class="grid">
+
+        <article class="card">
+          <img class="thumb" src="assets/text2sql-demo.png" alt="Text2SQL DataAgent 界面截图">
+          <h3>Text2SQL Data Agent</h3>
+          <div class="meta">可运行的问数 Agent · Python / FastAPI</div>
+          <ul>
+            <li>自然语言 → 指标口径检索 → 只读 SQL → 沙箱执行 → 结论</li>
+            <li>工具调用循环、多轮上下文、白名单 / 只读 / LIMIT 边界</li>
+            <li>20 条评测集，无 API key 也能回放完整体验</li>
+          </ul>
+          <div class="tags"><span class="tag">RAG</span><span class="tag">Text2SQL</span><span class="tag">Tool Calling</span><span class="tag">FastAPI</span></div>
+          <div class="links">
+            <a href="https://github.com/yangfan0599-web/text2sql-data-agent" target="_blank" rel="noreferrer">仓库 →</a>
+            &nbsp;·&nbsp;
+            <a href="posts/text2sql-semantic-layer.html">读设计 →</a>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3>Doris 实时日志分析</h3>
+          <div class="meta">脱敏案例库 · Doris / Flink / Kafka</div>
+          <ul>
+            <li>按 50 亿行/天设计基线做容量测算，明细保留 7 天</li>
+            <li>写入前拆列、按天分区、16 桶、倒排索引</li>
+            <li>4 桶 vs 16 桶对照：报表查询 115.9s → 22.2s</li>
+          </ul>
+          <div class="tags"><span class="tag">Doris</span><span class="tag">Flink SQL</span><span class="tag">Kafka</span><span class="tag">Benchmark</span></div>
+          <div class="links">
+            <a href="https://github.com/yangfan0599-web/doris-realtime-log-analytics" target="_blank" rel="noreferrer">案例库 →</a>
+            &nbsp;·&nbsp;
+            <a href="posts/doris-log-analytics.html">读复盘 →</a>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3>数仓 SQL 评审 Skill</h3>
+          <div class="meta">数据工程工具 · Python / SQL</div>
+          <ul>
+            <li>静态检查 + 数据对比 + 依赖扫描</li>
+            <li>输出带证据的四态报告，而不是一句“看起来没问题”</li>
+            <li>面向数仓上线前的 SQL / 建表改动评审</li>
+          </ul>
+          <div class="tags"><span class="tag">SQL Review</span><span class="tag">Lineage</span><span class="tag">Python</span><span class="tag">Skill</span></div>
+          <div class="links">
+            <a href="https://github.com/yangfan0599-web/warehouse-code-review-skill" target="_blank" rel="noreferrer">仓库 →</a>
+            &nbsp;·&nbsp;
+            <a href="posts/sql-review-skill.html">读设计 →</a>
+          </div>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="writing">
+    <div class="container">
+      <div class="section-head">
+        <h2>文章</h2>
+        <p>把项目里的取舍写清楚</p>
+      </div>
+      <div class="writing-list">
+        <a class="writing-item" href="posts/text2sql-semantic-layer.html">
+          <div>
+            <h3>为什么 Text2SQL 的口径要放在语义层，而不是 Prompt 里</h3>
+            <p>Schema 注入解决“有什么表”，解决不了“怎么算”。</p>
+          </div>
+          <span class="date">2026-12</span>
+        </a>
+        <a class="writing-item" href="posts/doris-log-analytics.html">
+          <div>
+            <h3>Doris 日志入仓：拆列、分区与分桶的取舍</h3>
+            <p>从 50 亿行/天的设计基线，到 4 桶与 16 桶的对照测试。</p>
+          </div>
+          <span class="date">2026-12</span>
+        </a>
+        <a class="writing-item" href="posts/sql-review-skill.html">
+          <div>
+            <h3>SQL 评审怎么从“看一眼”变成可执行检查</h3>
+            <p>静态检查、数据对比、依赖扫描，以及为什么要给结论分级。</p>
+          </div>
+          <span class="date">2026-12</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="about">
+    <div class="container">
+      <div class="section-head">
+        <h2>关于</h2>
+        <p>Data Agent / 实时数仓</p>
+      </div>
+      <div class="about">
+        <div>
+          <p>
+            数据开发背景，做过离线数仓、实时链路和 Doris 查询优化。
+            在 Data Agent 项目里，我把数仓的表结构、指标口径和历史 SQL 做成语义层，
+            再通过工具调用和只读沙箱把自然语言问数落到可执行的 SQL 上。
+          </p>
+          <p>
+            我关注的不是“让模型生成一段 SQL”，而是让结果可解释、可追溯、可评测：
+            口径从哪里来、SQL 为什么这么写、结果错了怎么定位。
+          </p>
+          <p>
+            2027 届本科，寻找 Data Agent / AI 数据应用 / 大数据开发方向的机会。
+          </p>
+        </div>
+        <div class="skill-block">
+          <h3>常用技术</h3>
+          <div class="tags">
+            <span class="tag">Python</span><span class="tag">FastAPI</span>
+            <span class="tag">RAG</span><span class="tag">Text2SQL</span>
+            <span class="tag">Tool Calling</span><span class="tag">Multi-Agent</span>
+            <span class="tag">Doris</span><span class="tag">Flink SQL</span>
+            <span class="tag">Kafka</span><span class="tag">Spark SQL</span>
+            <span class="tag">Hive</span><span class="tag">SQL</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="container">
+    <span>© 2026 杨帆 · Data Agent / Realtime Warehouse</span>
+    <span>
+      <a href="https://github.com/yangfan0599-web" target="_blank" rel="noreferrer">GitHub</a>
+      &nbsp;·&nbsp;
+      <a href="mailto:2176915038@qq.com">Email</a>
+    </span>
+  </div>
+</footer>
+
+</body>
 </html>

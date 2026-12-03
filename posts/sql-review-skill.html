@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL 评审怎么从“看一眼”变成可执行检查｜杨帆</title>
+<meta name="description" content="把数仓 SQL 评审拆成静态检查、数据对比、依赖扫描和四态报告：通过、有条件通过、需修改、无法验证。">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="container nav">
+    <a class="brand" href="../index.html">杨帆 / Yang Fan</a>
+    <nav class="nav-links">
+      <a href="../index.html#work">作品</a>
+      <a href="../index.html#writing">文章</a>
+      <a href="https://github.com/yangfan0599-web" target="_blank" rel="noreferrer">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="post">
+  <a class="back" href="../index.html#writing">← 返回文章</a>
+  <h1>SQL 评审怎么从“看一眼”变成可执行检查</h1>
+  <div class="post-meta">2026-12 · 数据工程 · SQL Review</div>
+
+  <p>
+    自己 review 数仓 SQL 时，最容易出三种问题：
+  </p>
+  <ol>
+    <li><strong>只看 SQL，不看数据</strong>：关联条件写错，语法完全合法；</li>
+    <li><strong>只看行数</strong>：行数没变就以为没问题，其实指标被放大了；</li>
+    <li><strong>凭感觉给结论</strong>：“应该没事吧”，但没有证据，也没记录缺了什么。</li>
+  </ol>
+
+  <p>
+    这个 Skill 把这三件事变成可见的：静态风险单独列、数据差异算给你看、
+    需求逐条标“已验证 / 不满足 / 缺证据”，最后输出一份带证据的评审报告。
+  </p>
+
+  <h2>四件事，固化成流程</h2>
+  <table>
+    <thead><tr><th>能力</th><th>做什么</th></tr></thead>
+    <tbody>
+      <tr><td>静态风险检查</td><td><code>SELECT *</code>、<code>JOIN</code> 缺条件、写操作、缺时间过滤，共 4 条规则</td></tr>
+      <tr><td>改动前后数据对比</td><td>本地 SQLite 造数，比较行数与数值合计，阈值可配置</td></tr>
+      <tr><td>需求核对</td><td>把需求拆成可验证条目，逐条给证据或标未验证</td></tr>
+      <tr><td>下游依赖扫描</td><td>扫示例目录里一跳的表引用</td></tr>
+    </tbody>
+  </table>
+
+  <h2>为什么要看数据，而不是只看行数</h2>
+  <p>
+    示例 <code>join-regression</code> 把 <code>JOIN ... ON</code> 改成了 <code>CROSS JOIN</code>。
+    外层有 <code>GROUP BY dt, cate</code>，所以结果行数仍然是 3 行——只看行数完全看不出问题。
+    但指标合计从 29 变成 87：
+  </p>
+
+  <table>
+    <thead><tr><th>指标</th><th>改动前</th><th>改动后</th><th>相对差异</th></tr></thead>
+    <tbody>
+      <tr><td>row_count</td><td>3</td><td>3</td><td>0.00%</td></tr>
+      <tr><td>sum(interaction_cnt)</td><td>29</td><td>87</td><td><strong>200.00%</strong></td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    这就是“行数没变、指标翻倍”的典型场景。报告结论是<strong>需修改</strong>，而不是“行数一致，看起来没问题”。
+  </p>
+
+  <h2>四种结论，给“无法验证”一个出口</h2>
+  <table>
+    <thead><tr><th>结论</th><th>含义</th></tr></thead>
+    <tbody>
+      <tr><td>通过</td><td>无阻断项、数据一致、自动核对的需求全部满足</td></tr>
+      <tr><td>有条件通过</td><td>只有风险提示或未验证项，需人工确认</td></tr>
+      <tr><td>需修改</td><td>有阻断项、需求不满足，或差异超阈值</td></tr>
+      <tr><td>无法验证</td><td>缺文件、执行失败、数据为空、缺基线</td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    “无法验证”这个出口很关键。空表、缺基线、执行失败、结果超过 1000 行，
+    都不会被强行判成“通过”；宁可说不知道，也不给假通过。
+  </p>
+
+  <h2>设计取舍</h2>
+  <ul>
+    <li><strong>静态规则只有 4 条</strong>：宁可少而准，不做“看起来全面”的检查表；每条规则都写明它不能证明什么。</li>
+    <li><strong>数据对比用 SQLite</strong>：零依赖、可离线复现；代价是方言和执行语义与 Spark 不同，报告里必须声明。</li>
+    <li><strong>需求只自动核对能机器判定的条目</strong>：其余标 <code>unverified</code>，不假装通过。</li>
+    <li><strong>只读执行</strong>：被评审 SQL 走只读连接，表名白名单在编译期校验，写操作、非白名单表、多语句全部拒绝。</li>
+  </ul>
+
+  <p>
+    代码与两个示例（一个有问题、一个安全）：
+    <a href="https://github.com/yangfan0599-web/warehouse-code-review-skill" target="_blank" rel="noreferrer">warehouse-code-review-skill</a>。
+  </p>
+</main>
+
+<footer>
+  <div class="container">
+    <span>© 2026 杨帆</span>
+    <span><a href="../index.html">返回主页</a></span>
+  </div>
+</footer>
+
+</body>
+</html>
